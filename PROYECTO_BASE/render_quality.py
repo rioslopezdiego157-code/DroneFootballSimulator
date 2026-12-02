@@ -70,4 +70,5 @@ def configure_antialiasing(app):
     else:
         # This affects the scene camera. The HUD has its own display region.
         camera.shader = FXAA
+        camera.ui_display_region.setClearDepthActive(True)
         print('Antialiasing: FXAA')
