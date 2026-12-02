@@ -62,11 +62,16 @@ class CameraController:
         self.drone.command_yaw = self.yaw
         self.drone.point_with_view = self.mode == self.FPV
 
-    def _clear_orbit_position(self, target, position):
-        # Acortar el brazo si un arco, una grada, una pared o la cubierta tapa al dron.
+    def _clear_view_position(self, target, position):
+        # Keep the camera on the target's side of any wall or roof it encounters.
         delta = position - target
+        length = delta.length()
+        if length < 0.00001:
+            return position
         fraction = 1.0
         for _, bounds in self.drone.obstacles:
+            if all(low < target[axis] < high for axis, (low, high) in enumerate(bounds)):
+                continue
             enter, leave = 0.0, fraction
             for axis, (low, high) in enumerate(bounds):
                 if abs(delta[axis]) < 0.00001:
@@ -79,7 +84,7 @@ class CameraController:
                 if enter >= leave:
                     break
             else:
-                fraction = min(fraction, max(0.13, enter - 0.025))
+                fraction = min(fraction, max(0, enter - .20 / length))
         return target + delta * fraction
 
     def update(self, dt):
@@ -99,7 +104,7 @@ class CameraController:
                 pitch += drone.frame.rotation_x
                 roll = drone.frame.rotation_z
             drone.gimbal.world_rotation = (pitch, yaw, roll)
-            camera.position = drone.fpv_mount.world_position
+            camera.position = self._clear_view_position(drone.body.position, drone.fpv_mount.world_position)
             camera.rotation = (pitch, yaw, roll)
         else:
             drone.gimbal.world_rotation = (22, drone.body.rotation_y, 0)
@@ -108,12 +113,12 @@ class CameraController:
             target = drone.body.position + Vec3(0, 0.22, 0)
             yaw, pitch = map(math.radians, (self.view_yaw, self.view_pitch))
             direction = Vec3(math.sin(yaw) * math.cos(pitch), -math.sin(pitch), math.cos(yaw) * math.cos(pitch))
-            camera.position = self._clear_orbit_position(target, target - direction * self.view_distance)
-            camera.look_at(target)
+            camera.position = self._clear_view_position(drone.body.position, target - direction * self.view_distance)
+            camera.look_at(target if (camera.position - target).length() > .05 else drone.body.position)
         elif self.mode == self.OVERHEAD:
-            # Cámara dentro del estadio y debajo de la cubierta (la versión anterior
-            # la colocaba en Y=112, por encima del techo, ocultando el campo).
-            camera.position = (0, 55.0, 0)
+            ceiling = drone.roof_ceiling(0, 0)
+            altitude = min(55.0, ceiling - 1.0) if ceiling is not None else 55.0
+            camera.position = (0, altitude, 0)
             camera.rotation = (90, 0, 0)
 
         ball = Vec3(self.ball.x, self.ball.y, self.ball.z)
@@ -122,5 +127,5 @@ class CameraController:
         offset = Vec3(0, 24, -21)
         self.tracking_position += (ball + offset - self.tracking_position) * tracking_blend
         if self.mode == self.BALL:
-            camera.position = self.tracking_position
+            camera.position = self._clear_view_position(self.tracked_ball, self.tracking_position)
             camera.look_at(self.tracked_ball)
