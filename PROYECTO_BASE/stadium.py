@@ -16,6 +16,7 @@ import random
 
 from config import HL, HW, WHITE, load_surface_texture, rgb
 from stadium_dome import build_dome
+from stadium_plaza import build_plaza
 
 # Admite ambos nombres usados en las ramas del equipo.
 try:
@@ -1671,6 +1672,7 @@ def build_stadium():
     _build_enclosure(flight_obstacles)
     build_dome(flight_obstacles)
     _build_lighting(flight_obstacles)
+    build_plaza(flight_obstacles)
 
     return flight_obstacles
 
