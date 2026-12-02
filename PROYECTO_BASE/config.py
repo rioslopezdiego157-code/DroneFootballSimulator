@@ -6,6 +6,7 @@ from ursina import Color, Texture
 HL = 52.5
 HW = 34.0
 USE_LIGHTS = True
+DOME_ROOF_OBSTACLE = 'Cúpula del estadio'
 def rgb(r,g,b,a=255):
     return Color(r/255,g/255,b/255,a/255)
 def cl(v,lo,hi):

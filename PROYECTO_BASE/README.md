@@ -57,3 +57,9 @@ Quedan pendientes las mejoras de estadio e interfaz de P1 y P5.
 - **Geometría.** Las líneas se agrupan en una malla ligeramente separada del césped. El círculo central continuo usa 128 segmentos. Las mallas articuladas de los jugadores usan caras orientadas hacia el exterior y normales suaves. Los dorsales siguen la superficie de la camiseta para evitar intersecciones al verla de lado.
 
 Para evaluar la calidad, compara encuadres con la misma cámara y resolución. Usa una vista baja para observar el césped en movimiento, una vista elevada para comprobar la continuidad del círculo y un acercamiento para los dorsales. Registra la resolución, los FPS y el modo de antialiasing durante la prueba.
+
+## Cubierta del estadio
+
+La cubierta ovalada rodea la cancha y cubre las cuatro tribunas. Su borde interior se eleva sobre el campo y enmarca una abertura central. Los paneles y el armazón se agrupan en mallas estáticas.
+
+El dron puede atravesar la abertura central. El estadio entrega los paneles sólidos en secciones de colisión con el mismo formato que el resto de los obstáculos.

@@ -15,6 +15,7 @@ import math
 import random
 
 from config import HL, HW, WHITE, load_surface_texture, rgb
+from stadium_dome import build_dome
 
 # Admite ambos nombres usados en las ramas del equipo.
 try:
@@ -285,7 +286,7 @@ def _register_obstacle(obstacles, name, center, size):
 def _box(name, center, size, tint, obstacles=None, collision=False, parent=None):
     """Crea una caja y, si corresponde, registra su volumen de colisión."""
     entity = Entity(
-        parent=parent,
+        parent=scene if parent is None else parent,
         model='cube',
         position=center,
         scale=size,
@@ -1067,9 +1068,7 @@ def _build_player_tunnels(obstacles):
 def _build_roofs(obstacles):
     """Cubiertas visibles tipo estadio: cuatro alas sobre las tribunas.
 
-    El rectángulo central del terreno de juego permanece abierto. Las cubiertas
-    quedan directamente sobre las gradas, a una altura moderada para que se
-    distingan desde la cámara del dron.
+    Las alas quedan sobre las gradas y por debajo de la cúpula general.
     """
     roof_top = rgb(83, 94, 108)
     roof_under = rgb(118, 130, 144)
@@ -1215,8 +1214,7 @@ def _build_roofs(obstacles):
 def _build_enclosure(obstacles):
     """Muros perimetrales altos detrás de las tribunas.
 
-    Las paredes cierran el recinto por sus cuatro lados y se conectan visualmente
-    con las cubiertas. No se añade techo sobre el campo: el centro queda abierto.
+    Las paredes cierran los cuatro lados por debajo de las alas y la cúpula.
     """
     wall_color = rgb(72, 84, 100)
     panel_color = rgb(91, 105, 122)
@@ -1331,9 +1329,6 @@ def _build_enclosure(obstacles):
                 collision=True,
             )
             corner.shader = unlit_shader
-
-    # Diagnóstico en consola para confirmar que se está cargando esta versión.
-    print('[STADIUM] CERRAMIENTO VISIBLE V3: cuatro muros + cuatro cubiertas perimetrales; cancha abierta')
 
 def _build_advertising_boards(obstacles):
     board_colors = [rgb(190, 35, 42), rgb(235, 235, 235), rgb(35, 75, 175), rgb(230, 185, 35)]
@@ -1640,7 +1635,6 @@ def build_stadium():
     dimensiones completas. Asientos y espectadores se agrupan en mallas
     estáticas para acelerar la creación del escenario.
     """
-    print('[STADIUM] V5 ACTIVA: cabinas ancladas al suelo con cuatro pilares por cabina; cubiertas visibles')
     flight_obstacles = []
     rng = random.Random(2026)
 
@@ -1675,6 +1669,7 @@ def build_stadium():
     _build_scoreboards(flight_obstacles)
     _build_roofs(flight_obstacles)
     _build_enclosure(flight_obstacles)
+    build_dome(flight_obstacles)
     _build_lighting(flight_obstacles)
 
     return flight_obstacles
