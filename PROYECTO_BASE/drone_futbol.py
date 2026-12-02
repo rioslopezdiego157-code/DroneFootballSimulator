@@ -30,15 +30,20 @@ import match
 import hud
 from audio import AudioManager
 
+last_scoreboard_state = None
+
+
 def initialize():
-    global app, drone, Cam, audio
+    global app, drone, Cam, audio, last_scoreboard_state
     random.seed(7)
     app = Ursina(title='Simulador de Dron - Partido de Futbol 3D', borderless=False)
     window.color = rgb(135, 190, 235)
     window.exit_button.visible = False
     window.fps_counter.enabled = True
 
-    Sky()  # cielo (se crea antes de cambiar el shader por defecto)
+    print('[INFO] Modulo stadium cargado desde:', stadium.__file__)
+
+    Sky()
 
     if USE_LIGHTS:
         try:
@@ -49,6 +54,7 @@ def initialize():
             AmbientLight(color=rgb(150, 150, 160))
         except Exception as e:  # noqa
             print('Iluminacion no disponible:', e)
+
     obstacles = stadium.build_stadium()
     match.initialize()
     stadium.build_bench(-12, match.KITS[0][0], obstacles)
@@ -58,7 +64,9 @@ def initialize():
     stadium.build_drone_base(drone)
     hud.initialize()
     audio = AudioManager()
+    last_scoreboard_state = None
     reset_drone()
+
 
 def reset_drone():
     drone.reset()
@@ -82,16 +90,41 @@ def input(key):
     else:
         Cam.input(key)
 
+
 def update():
+    global last_scoreboard_state
     dt = min(time.dt, 0.05)
     match.update_game(dt)
     Cam.read_controls(dt)
     drone.update(dt)
     Cam.update(dt)
+
     telemetry = drone.get_telemetry()
     state = match.get_state()
+
+    # Sincronizar los dos marcadores físicos con el resultado real del partido.
+    score_red = int(state.get('score_red', 0))
+    score_blue = int(state.get('score_blue', 0))
+    goal_active = bool(state.get('goal_active', False))
+    scoreboard_state = (score_red, score_blue, goal_active)
+
+    if scoreboard_state != last_scoreboard_state:
+        previous = last_scoreboard_state
+        if previous is not None and score_red > previous[0]:
+            status = 'GOL ROJO'
+        elif previous is not None and score_blue > previous[1]:
+            status = 'GOL AZUL'
+        elif goal_active:
+            status = 'GOL'
+        else:
+            status = 'PARTIDO EN JUEGO'
+
+        stadium.update_scoreboard(score_red, score_blue, status)
+        last_scoreboard_state = scoreboard_state
+
     hud.update_hud(telemetry, Cam, state)
     audio.update(dt, telemetry, state)
+
 
 if __name__ == '__main__':
     initialize()
