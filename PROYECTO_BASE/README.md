@@ -35,6 +35,8 @@ El partido es autónomo. Simula dos tiempos de 45 minutos con un reloj a 15× du
 
 `match.get_state()` agrega `clock_seconds`, `period`, `phase`, `restart`, `possession_team` y `statistics` por equipo (`red` y `blue`). La posesión atribuye el tiempo de juego al equipo del último toque. Un pase se completa si un compañero controla el balón antes de que lo toque un rival. Los tiros a puerta se cuentan si entran o si el arquero detiene una trayectoria proyectada dentro de la portería.
 
+Desde la banda en el último tercio, el jugador con balón puede centrar si un delantero tiene espacio y tiempo para alcanzar la trayectoria. Los delanteros atacan zonas distintas cerca del primer y segundo palo. `crosses` y `completed_crosses` cuentan los centros intentados y controlados por un compañero, como subconjunto de los pases.
+
 ## Git
 
 Crear un repositorio común con esta base. Cada integrante crea su rama desde el mismo commit: feature/stadium, feature/players, feature/match, feature/drone o feature/interface. Integrar mediante pull requests y revisar cambios en contratos compartidos. No subir __pycache__, entornos virtuales ni archivos temporales.
