@@ -5,6 +5,8 @@ import math
 from ursina import Entity, Vec3, color, held_keys
 from ursina.shaders import unlit_shader
 
+from config import DOME_ROOF_OBSTACLE, HL, HW
+
 
 def clamp(value, low, high):
     return max(low, min(value, high))
@@ -40,6 +42,12 @@ class Drone:
             ))
             for name, center, size in obstacles
         ]
+        self.roof_bounds = [bounds for name, bounds in self.obstacles if name == DOME_ROOF_OBSTACLE]
+        if self.roof_bounds:
+            self.cruise_height = min(bounds[1][0] for bounds in self.roof_bounds) - 1.5
+            self.over_roof_height = max(bounds[1][1] for bounds in self.roof_bounds) + 5
+        else:
+            self.cruise_height = self.CRUISE_HEIGHT
         self.body = Entity(scale=1.6)
         self.frame = Entity(parent=self.body)
         self.shadow = Entity(model='sphere', color=color.rgba32(0, 0, 0, 110))
@@ -106,6 +114,7 @@ class Drone:
         self.route_index = -1
         self.waypoint = 0
         self.phase = 'climb'
+        self.transit = []
         self.elapsed = 0.0
         self.contact = ''
         self.contact_time = 0.0
@@ -123,15 +132,39 @@ class Drone:
     def return_home(self):
         if self.mode not in ('ground', 'return') and self.battery > 0:
             self.mode = 'return'
-            self.phase = 'climb'
+            self._prepare_transit()
 
     def start_route(self):
         if self.battery <= self.LOW_BATTERY:
             return
         self.route_index = (self.route_index + 1) % len(self.ROUTES)
         self.waypoint = 0
-        self.phase = 'climb'
         self.mode = 'route'
+        self._prepare_transit()
+
+    def roof_ceiling(self, x, z):
+        """Lower collision surface at this point, including drone clearance."""
+        return min((bounds[1][0] for bounds in self.roof_bounds
+                    if bounds[0][0] <= x <= bounds[0][1] and bounds[2][0] <= z <= bounds[2][1]),
+                   default=None)
+
+    def _prepare_transit(self):
+        self.phase = 'climb'
+        self.transit = []
+        if not self.roof_bounds:
+            return
+        pos = self.body.position
+        ceiling = self.roof_ceiling(pos.x, pos.z)
+        if ceiling is not None and pos.y <= ceiling + 0.001:
+            return
+        if ceiling is None and abs(pos.x) <= HL and abs(pos.z) <= HW:
+            return
+        # Approach above the roof, then descend through the central opening.
+        self.transit = [
+            Vec3(pos.x, self.over_roof_height, pos.z),
+            Vec3(0, self.over_roof_height, 0),
+            Vec3(0, self.cruise_height, 0),
+        ]
 
     def get_telemetry(self):
         labels = {
@@ -184,15 +217,20 @@ class Drone:
                 return Vec3(0, 0, 0)
             return Vec3(0, -min(2.7, max(0.55, (pos.y - self.GROUND) * 1.4)), 0)
 
+        while self.transit and self._arrived(self.transit[0]):
+            self.transit.pop(0)
+        if self.transit:
+            return self._towards(self.transit[0])
+
         destination = self.home if self.mode == 'return' else Vec3(*self.ROUTES[self.route_index][1][self.waypoint])
         if self.phase == 'climb':
-            target = Vec3(pos.x, self.CRUISE_HEIGHT, pos.z)
-            if pos.y >= self.CRUISE_HEIGHT or self._arrived(target):
+            target = Vec3(pos.x, self.cruise_height, pos.z)
+            if self._arrived(target):
                 self.phase = 'approach'
             else:
                 return self._towards(target)
         if self.phase == 'approach':
-            target = Vec3(destination.x, self.CRUISE_HEIGHT, destination.z)
+            target = Vec3(destination.x, self.cruise_height, destination.z)
             if not self._arrived(target):
                 return self._towards(target)
             self.phase = 'land' if self.mode == 'return' else 'loop'
@@ -234,7 +272,9 @@ class Drone:
             if hit:
                 self.velocity[axis] = 0
                 self.contact, self.contact_time = hit, 1.3
-                touched_down |= axis == 1 and step < 0
+                touched_down |= hit == 'Suelo'
+                if axis == 1 and step < 0 and hit != 'Suelo' and self.mode == 'land':
+                    self.mode = 'manual'
         self.body.position = pos
         if touched_down and self.mode in ('manual', 'land', 'return'):
             self.mode = 'ground'
