@@ -10,7 +10,9 @@ from drone import angle_difference, blend, clamp
 class CameraController:
     ORBIT, FPV, OVERHEAD, BALL = range(4)
     MODES = ('Tercera persona', 'FPV', 'Cenital', 'Seguimiento del balón')
-    DEFAULT_FOV = (65, 75, 68, 59)
+    # El modo cenital usa un campo de visión amplio para encajar toda la cancha
+    # desde el interior del estadio, por debajo de la cubierta.
+    DEFAULT_FOV = (65, 75, 102, 59)
 
     def __init__(self, drone, ball):
         self.drone = drone
@@ -43,7 +45,7 @@ class CameraController:
             if self.mode == self.ORBIT:
                 self.distance = clamp(self.distance + direction * 1.6, 3.4, 36)
             else:
-                self.fov[self.mode] = clamp(self.fov[self.mode] + direction * 5, 23, 90)
+                self.fov[self.mode] = clamp(self.fov[self.mode] + direction * 5, 23, 110)
 
     def read_controls(self, dt):
         turn = held_keys['right arrow'] + held_keys['e'] - held_keys['left arrow'] - held_keys['q']
@@ -61,7 +63,7 @@ class CameraController:
         self.drone.point_with_view = self.mode == self.FPV
 
     def _clear_orbit_position(self, target, position):
-        # Acortar el brazo si un arco, una grada u otra estructura tapa al dron.
+        # Acortar el brazo si un arco, una grada, una pared o la cubierta tapa al dron.
         delta = position - target
         fraction = 1.0
         for _, bounds in self.drone.obstacles:
@@ -109,7 +111,9 @@ class CameraController:
             camera.position = self._clear_orbit_position(target, target - direction * self.view_distance)
             camera.look_at(target)
         elif self.mode == self.OVERHEAD:
-            camera.position = (0, 112 * max(1, window.aspect_ratio / 1.78), 0)
+            # Cámara dentro del estadio y debajo de la cubierta (la versión anterior
+            # la colocaba en Y=112, por encima del techo, ocultando el campo).
+            camera.position = (0, 55.0, 0)
             camera.rotation = (90, 0, 0)
 
         ball = Vec3(self.ball.x, self.ball.y, self.ball.z)
