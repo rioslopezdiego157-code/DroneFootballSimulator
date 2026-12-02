@@ -35,6 +35,8 @@ El partido es autónomo. Simula dos tiempos de 45 minutos con un reloj a 15× du
 
 `match.get_state()` agrega `clock_seconds`, `period`, `phase`, `restart`, `possession_team` y `statistics` por equipo (`red` y `blue`). La posesión atribuye el tiempo de juego al equipo del último toque. Un pase se completa si un compañero controla el balón antes de que lo toque un rival. Los tiros a puerta se cuentan si entran o si el arquero detiene una trayectoria proyectada dentro de la portería.
 
+Desde la banda en el último tercio, el jugador con balón puede centrar si un delantero tiene espacio y tiempo para alcanzar la trayectoria. Los delanteros atacan zonas distintas cerca del primer y segundo palo. `crosses` y `completed_crosses` cuentan los centros intentados y controlados por un compañero, como subconjunto de los pases.
+
 ## Git
 
 Crear un repositorio común con esta base. Cada integrante crea su rama desde el mismo commit: feature/stadium, feature/players, feature/match, feature/drone o feature/interface. Integrar mediante pull requests y revisar cambios en contratos compartidos. No subir __pycache__, entornos virtuales ni archivos temporales.
@@ -47,3 +49,11 @@ Crear un repositorio común con esta base. Cada integrante crea su rama desde el
 4. Verificar que el reinicio del partido conserva la referencia del balón y que los nuevos obstáculos se registran antes de crear el dron.
 
 Quedan pendientes las mejoras de estadio e interfaz de P1 y P5.
+
+## Calidad visual
+
+- **Bordes.** Al abrir la ventana se solicitan cuatro muestras por píxel (MSAA 4×). Si el modo gráfico no las concede, se aplica FXAA a la cámara 3D y se conserva la nitidez del HUD. La consola indica cuál está activo.
+- **Texturas.** El césped usa una textura repetible de 256 × 256 con mipmaps, filtrado trilineal y anisotropía 8×. El balón usa mipmaps y anisotropía 4×. Los mipmaps reducen el detalle de alta frecuencia al alejarse. La anisotropía mejora el muestreo de superficies vistas en ángulo rasante.
+- **Geometría.** Las líneas se agrupan en una malla ligeramente separada del césped. El círculo central continuo usa 128 segmentos. Las mallas articuladas de los jugadores usan caras orientadas hacia el exterior y normales suaves. Los dorsales siguen la superficie de la camiseta para evitar intersecciones al verla de lado.
+
+Para evaluar la calidad, compara encuadres con la misma cámara y resolución. Usa una vista baja para observar el césped en movimiento, una vista elevada para comprobar la continuidad del círculo y un acercamiento para los dorsales. Registra la resolución, los FPS y el modo de antialiasing durante la prueba.

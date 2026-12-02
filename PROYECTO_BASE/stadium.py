@@ -2,52 +2,82 @@
 from ursina import *
 import math
 import random
-from config import HL, HW, WHITE, rgb
+from config import HL, HW, WHITE, load_surface_texture, rgb
 from players import make_person
 
-def line(x, z, w, d):
-    Entity(model='cube', scale=(w, 0.02, d), position=(x, 0.04, z), color=WHITE)
+def build_pitch_markings():
+    vertices, triangles = [], []
+    # Keep the painted surface slightly above the grass to separate their depths.
+    height = 0.008
+    width = 0.14
+
+    def quad(points):
+        start = len(vertices)
+        vertices.extend((x, height, z) for x, z in points)
+        triangles.extend(((start, start + 1, start + 2), (start, start + 2, start + 3)))
+
+    def line(x, z, w, d):
+        left, right = x - w / 2, x + w / 2
+        near, far = z - d / 2, z + d / 2
+        quad(((left, near), (left, far), (right, far), (right, near)))
+
+    def circle(x, radius, stroke, segments):
+        start = len(vertices)
+        inner = max(0, radius - stroke / 2)
+        if inner == 0:
+            vertices.append((x, height, 0))
+        for index in range(segments):
+            angle = math.tau * index / segments
+            c, s = math.cos(angle), math.sin(angle)
+            if inner:
+                vertices.append((x + inner * c, height, inner * s))
+            outer = radius + stroke / 2
+            vertices.append((x + outer * c, height, outer * s))
+        for index in range(segments):
+            following = (index + 1) % segments
+            if inner:
+                a, b = start + 2 * index, start + 2 * following
+                triangles.extend(((a, b, b + 1), (a, b + 1, a + 1)))
+            else:
+                triangles.append((start, start + 1 + following, start + 1 + index))
+
+    for side in (-1, 1):
+        line(0, side * HW, 2 * HL, width)
+        line(side * HL, 0, width, 2 * HW)
+        for depth, half_width in ((16.5, 20.16), (5.5, 9.16)):
+            line(side * (HL - depth), 0, width, 2 * half_width)
+            for edge in (-1, 1):
+                line(side * (HL - depth / 2), edge * half_width, depth, width)
+        circle(side * (HL - 11), 0.075, 0.15, 24)
+    line(0, 0, width, 2 * HW)
+    circle(0, 0.0875, 0.175, 24)
+    circle(0, 9.15, width, 128)
+    # Ursina's Y-up, left-handed coordinate system uses this winding above the field.
+    top_faces = [(a, c, b) for a, b, c in triangles]
+    markings = Entity(model=Mesh(vertices=vertices, triangles=top_faces,
+                                 normals=[(0, 1, 0)] * len(vertices), static=True), color=WHITE)
+    markings.setDepthOffset(1)
+    return markings
 
 def build_stadium():
     flight_obstacles = []
     Entity(model='plane', scale=(320, 1, 220), y=-0.05, color=rgb(70, 95, 70))
 
+    grass = load_surface_texture('pitch_grass.png', anisotropy=8)
     stripe_w = 9.5
     for i in range(12):
         x = -57 + stripe_w / 2 + i * stripe_w
-        col = rgb(52, 140, 55) if i % 2 == 0 else rgb(60, 156, 62)
-        Entity(model='plane', scale=(stripe_w, 1, 76), position=(x, 0.0, 0), color=col)
-
-
-
-
-    T = 0.14  # grosor de linea
-    # Perimetro
-    line(0, HW, 2 * HL, T)
-    line(0, -HW, 2 * HL, T)
-    line(HL, 0, T, 2 * HW)
-    line(-HL, 0, T, 2 * HW)
-    # Mitad de cancha
-    line(0, 0, T, 2 * HW)
-    # Circulo central
-    for k in range(48):
-        a = 2 * math.pi * k / 48
-        Entity(model='cube', scale=(0.7, 0.02, T), position=(9.15 * math.cos(a), 0.04, 9.15 * math.sin(a)),
-               rotation_y=-math.degrees(a) + 90, color=WHITE)
-    Entity(model='sphere', scale=(0.35, 0.02, 0.35), position=(0, 0.04, 0), color=WHITE)
-    # Areas
-    for s in (-1, 1):
-        # area grande 16.5 x 40.32
-        line(s * (HL - 16.5), 0, T, 40.32)
-        line(s * (HL - 8.25), 20.16, 16.5, T)
-        line(s * (HL - 8.25), -20.16, 16.5, T)
-        # area chica 5.5 x 18.32
-        line(s * (HL - 5.5), 0, T, 18.32)
-        line(s * (HL - 2.75), 9.16, 5.5, T)
-        line(s * (HL - 2.75), -9.16, 5.5, T)
-        # punto penal
-        Entity(model='sphere', scale=(0.3, 0.02, 0.3), position=(s * (HL - 11), 0.04, 0), color=WHITE)
-
+        col = rgb(57, 143, 60) if i % 2 == 0 else rgb(68, 161, 69)
+        stripe = Mesh(
+            vertices=[(-.5, 0, -.5), (.5, 0, -.5), (.5, 0, .5), (-.5, 0, .5)],
+            triangles=[(0, 1, 2), (0, 2, 3)],
+            uvs=[(0, 0), (2, 0), (2, 16), (0, 16)],
+            normals=[(0, 1, 0)] * 4,
+            static=True,
+        )
+        Entity(model=stripe, scale=(stripe_w, 1, 76), position=(x, 0, 0),
+               color=col, texture=grass)
+    build_pitch_markings()
 
     # Banderines de corner
     def corner_flag(x, z):
@@ -189,5 +219,6 @@ def build_drone_base(drone):
     Entity(model='cube', position=(base_x, 0.032, base_z), scale=(3.3, 0.024, 3.3),
            color=rgb(28, 38, 47))
     for offset in (-0.58, 0.58):
-        line(base_x + offset, base_z, 0.16, 1.68)
-    line(base_x, base_z, 1.16, 0.16)
+        Entity(model='cube', scale=(0.16, 0.02, 1.68),
+               position=(base_x + offset, 0.04, base_z), color=WHITE)
+    Entity(model='cube', scale=(1.16, 0.02, 0.16), position=(base_x, 0.04, base_z), color=WHITE)

@@ -29,11 +29,15 @@ import stadium
 import match
 import hud
 from audio import AudioManager
+from render_quality import configure_antialiasing, configure_rendering
+
 
 def initialize():
     global app, drone, Cam, audio
     random.seed(7)
+    configure_rendering()
     app = Ursina(title='Simulador de Dron - Partido de Futbol 3D', borderless=False)
+    configure_antialiasing(app)
     window.color = rgb(135, 190, 235)
     window.exit_button.visible = False
     window.fps_counter.enabled = True
