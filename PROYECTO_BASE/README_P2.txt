@@ -12,12 +12,14 @@ segmentacion reducida de esferas. No se han medido FPS.
 API para persona 3:
   p.visual.play_animation('idle'|'walk'|'run'|'auto')
   p.visual.play_animation('kick'|'jump'|'celebrate'|'save'|'dive_left'|'dive_right')
+  p.visual.play_animation('save_low'|'keeper_kick'|'roll_out')
   p.visual.animate(dt, speed)  # llamado una vez por frame desde Player.step (match.py)
 El modo auto elige locomocion por velocidad. Las acciones temporales terminan
-solas. No modifican posiciones fisicas ni el balon. Las estiradas y salto
-pueden activarse desde el futuro modulo del partido; no se decide su uso aqui.
-El partido existente dispara patadas, celebraciones y atajadas visuales.
+solas. El arbitro corre con el torso mas erguido y una zancada mas corta.
+El partido activa la atajada segun la altura y el lado del balon y espera a que
+termine antes del siguiente saque. El saque corto y el despeje tienen poses
+distintas. Las poses no cambian las coordenadas fisicas de los jugadores.
 
 Archivos drone.py y camera_controller.py identicos a los originales P4.
 No se cambian reglas del encuentro, fisica, estadio ni HUD.
-Validacion: sintaxis Python; pendiente prueba grafica con Ursina en Windows.
+Validacion: render fuera de pantalla y comprobacion de poses con Ursina.
