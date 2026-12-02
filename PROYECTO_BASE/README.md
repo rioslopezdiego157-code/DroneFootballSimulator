@@ -1,0 +1,43 @@
+# Simulador 3D de dron y fútbol — base compartida
+
+## Ejecución (Windows / PowerShell)
+
+```powershell
+python -m pip install -r requirements.txt
+python drone_futbol.py
+```
+
+Python 3.13 y Ursina 8.3.0 son la combinación instalada por P2. Ejecutar desde la carpeta del proyecto. No se requieren recursos externos para la base actual.
+
+## Responsabilidades
+
+| Persona | Archivos propios | Trabajo pendiente / alcance |
+|---|---|---|
+| 1 | stadium.py | Mejorar cancha, tribunas, público, porterías, iluminación, bancas y colisiones. |
+| 2 | players.py | Modelado y animaciones implementados; validación visual y FPS pendientes. |
+| 3 | match.py | Mejorar IA, física del balón, reglas y estadísticas. Se conserva el partido original. |
+| 4 | drone.py, camera_controller.py | Vuelo y cámaras existentes, conservados byte por byte; ajustes futuros de su módulo. |
+| 5 | hud.py, audio.py, drone_futbol.py | Mejorar HUD, menú, minimapa y sonido; coordinar integración. AudioManager es un punto de extensión vacío. |
+| Todos | config.py, requirements.txt | Acordar cambios antes de modificar. |
+
+## Contratos de integración
+
+- `config.py`: HL=52.5, HW=34; X largo, Y altura, Z ancho. Unidades: metros y segundos. Equipos 0 rojo, 1 azul, 2 árbitro.
+- P1: `stadium.build_stadium()` devuelve obstáculos como lista de tuplas `(nombre, centro_xyz, tamaño_xyz)`, con dimensiones completas, no semiejes. `stadium.build_bench(x, kit, obstacles)` añade obstáculos y personajes; `stadium.build_drone_base(drone)` dibuja la base. Registrar obstáculos antes de construir Drone, que copia la lista. La iluminación inicial está en `drone_futbol.initialize()`; coordinar con P5 si se traslada.
+- P2: `PlayerVisual(parent, kit, shorts, role, number)`; `visual.animate(dt, speed)` una vez por frame, velocidad en m/s; `visual.play_animation(name)` admite idle, walk, run, auto, kick, jump, celebrate, save, dive_left y dive_right. Las acciones temporales terminan automáticamente. La animación no modifica las coordenadas físicas ni el balón. `make_person` sirve para suplentes y entrenadores. No duplicar su actualización desde el principal.
+- P3: `match.initialize()` crea `match.players`, `match.ball`, `match.KITS`; `match.update_game(dt)` actualiza el encuentro. Mantener `ball.x/y/z` disponibles para la cámara y conservar la identidad del balón durante los reinicios (`ball.reset()`); si se reemplaza la instancia, actualizar la referencia de la cámara. `match.get_state()` devuelve score_red, score_blue, goal_active, ball_position y players (lista de team, role, position). Añadir reloj/estadísticas cuando estén implementados, sin eliminar campos existentes.
+- P4: `Drone(obstacles)`, `drone.update(dt)`, `drone.get_telemetry()` (position, altitude, speed en m/s, battery en %, mode, contact); `CameraController(drone, match.ball)`, `Cam.input(key)`, `Cam.read_controls(dt)`, `Cam.update(dt)`. Mantener `Cam.mode`, `Cam.MODES` y `Cam.stabilized` para HUD.
+- P5: `hud.initialize()`, `hud.update_hud(telemetry, Cam, match_state)`; `AudioManager.update(dt, telemetry, match_state)`. Solo `drone_futbol.py` crea Ursina y define el update/input global. `config.py` contiene convenciones comunes.
+
+## Git
+
+Crear un repositorio común con esta base. Cada integrante crea su rama desde el mismo commit: feature/stadium, feature/players, feature/match, feature/drone o feature/interface. Integrar mediante pull requests y revisar cambios en contratos compartidos. No subir __pycache__, entornos virtuales ni archivos temporales.
+
+## Comprobaciones antes de integrar
+
+1. Ejecutar `python -m compileall -q .`.
+2. Ejecutar el simulador y comprobar 22 futbolistas más árbitro, uniformes, desplazamiento, marcador, cámaras, vuelo y obstáculos.
+3. Probar individualmente las acciones visuales de P2 y medir FPS en el equipo de presentación.
+4. Verificar que el reinicio del partido conserva la referencia del balón y que los nuevos obstáculos se registran antes de crear el dron.
+
+La reorganización conserva los algoritmos del prototipo; no implementa las mejoras pendientes de P1, P3 y P5. Se comprobó sintaxis, no ejecución gráfica en este entorno.
