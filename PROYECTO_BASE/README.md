@@ -15,7 +15,7 @@ Python 3.13 y Ursina 8.3.0 son la combinación instalada por P2. Ejecutar desde 
 |---|---|---|
 | 1 | stadium.py | Mejorar cancha, tribunas, público, porterías, iluminación, bancas y colisiones. |
 | 2 | players.py | Modelado y animaciones implementados; validación visual y FPS pendientes. |
-| 3 | match.py | Mejorar IA, física del balón, reglas y estadísticas. Se conserva el partido original. |
+| 3 | match.py, match_ball.png | IA táctica, física del balón, reglas básicas y estadísticas. |
 | 4 | drone.py, camera_controller.py | Vuelo y cámaras existentes, conservados byte por byte; ajustes futuros de su módulo. |
 | 5 | hud.py, audio.py, drone_futbol.py | Mejorar HUD, menú, minimapa y sonido; coordinar integración. AudioManager es un punto de extensión vacío. |
 | Todos | config.py, requirements.txt | Acordar cambios antes de modificar. |
@@ -29,6 +29,12 @@ Python 3.13 y Ursina 8.3.0 son la combinación instalada por P2. Ejecutar desde 
 - P4: `Drone(obstacles)`, `drone.update(dt)`, `drone.get_telemetry()` (position, altitude, speed en m/s, battery en %, mode, contact); `CameraController(drone, match.ball)`, `Cam.input(key)`, `Cam.read_controls(dt)`, `Cam.update(dt)`. Mantener `Cam.mode`, `Cam.MODES` y `Cam.stabilized` para HUD.
 - P5: `hud.initialize()`, `hud.update_hud(telemetry, Cam, match_state)`; `AudioManager.update(dt, telemetry, match_state)`. Solo `drone_futbol.py` crea Ursina y define el update/input global. `config.py` contiene convenciones comunes.
 
+## Partido autónomo
+
+El partido es autónomo. Simula dos tiempos de 45 minutos con un reloj a 15× durante el juego. Incluye saque inicial, saque de banda, córner, saque de meta y reinicio tras gol. Los reinicios son simplificados. Fuera de juego, faltas y penales quedan fuera de esta versión.
+
+`match.get_state()` agrega `clock_seconds`, `period`, `phase`, `restart`, `possession_team` y `statistics` por equipo (`red` y `blue`). La posesión atribuye el tiempo de juego al equipo del último toque. Un pase se completa si un compañero controla el balón antes de que lo toque un rival. Los tiros a puerta se cuentan si entran o si el arquero detiene una trayectoria proyectada dentro de la portería.
+
 ## Git
 
 Crear un repositorio común con esta base. Cada integrante crea su rama desde el mismo commit: feature/stadium, feature/players, feature/match, feature/drone o feature/interface. Integrar mediante pull requests y revisar cambios en contratos compartidos. No subir __pycache__, entornos virtuales ni archivos temporales.
@@ -40,4 +46,4 @@ Crear un repositorio común con esta base. Cada integrante crea su rama desde el
 3. Probar individualmente las acciones visuales de P2 y medir FPS en el equipo de presentación.
 4. Verificar que el reinicio del partido conserva la referencia del balón y que los nuevos obstáculos se registran antes de crear el dron.
 
-La reorganización conserva los algoritmos del prototipo; no implementa las mejoras pendientes de P1, P3 y P5. Se comprobó sintaxis, no ejecución gráfica en este entorno.
+Quedan pendientes las mejoras de estadio e interfaz de P1 y P5.
