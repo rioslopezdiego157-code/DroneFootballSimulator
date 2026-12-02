@@ -223,7 +223,7 @@ class Interface:
             self.battery_bar.color = AMBER if low else MINT
 
         _set_text(self.score, f"{match_state['score_red']}  :  {match_state['score_blue']}")
-        elapsed = round(match_state.get('simulation_seconds', 0), 9)
+        elapsed = match_state.get('clock_seconds', match_state.get('simulation_seconds', 0))
         minutes, seconds = divmod(int(elapsed), 60)
         _set_text(self.clock, f'{minutes:02d}:{seconds:02d}')
         self.goal.enabled = match_state['goal_active']

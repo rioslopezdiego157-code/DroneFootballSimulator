@@ -13,6 +13,7 @@ from drone import Drone
 import hud
 import match
 import stadium
+from render_quality import configure_antialiasing, configure_rendering
 
 
 class Simulator:
@@ -22,7 +23,7 @@ class Simulator:
         self.audio = None
         self.loading = None
         self.elapsed = 0.0
-        self.last_scoreboard_state = None
+        self.scoreboard_state = None
         self.volume = 75
         self.muted = False
         self.map_enabled = True
@@ -115,18 +116,18 @@ class Simulator:
 
         def kick_with_audio(vx, vy, vz):
             kick(vx, vy, vz)
-            self.audio.play_kick()
+            if vx or vy or vz:
+                self.audio.play_kick()
 
         match.ball.kick = kick_with_audio
         self.elapsed = 0.0
-        self.last_scoreboard_state = None
+        self.scoreboard_state = None
         self.reset_drone()
         self.refresh_hud(self.drone.get_telemetry())
         self.show('playing')
         self.audio.start_match()
 
     def build_stadium(self):
-        print('[INFO] Modulo stadium cargado desde:', stadium.__file__)
         Sky()  # Se construye antes de configurar el shader de las entidades 3D.
         if USE_LIGHTS:
             try:
@@ -147,22 +148,15 @@ class Simulator:
     def refresh_hud(self, telemetry):
         state = match.get_state()
         state.setdefault('simulation_seconds', self.elapsed)
-        score_red = int(state.get('score_red', 0))
-        score_blue = int(state.get('score_blue', 0))
-        goal_active = bool(state.get('goal_active', False))
-        scoreboard_state = (score_red, score_blue, goal_active)
-        if scoreboard_state != self.last_scoreboard_state:
-            previous = self.last_scoreboard_state
-            if previous is not None and score_red > previous[0]:
-                status = 'GOL ROJO'
-            elif previous is not None and score_blue > previous[1]:
-                status = 'GOL AZUL'
-            elif goal_active:
-                status = 'GOL'
-            else:
-                status = 'PARTIDO EN JUEGO'
-            stadium.update_scoreboard(score_red, score_blue, status)
-            self.last_scoreboard_state = scoreboard_state
+        score = (state['score_red'], state['score_blue'])
+        phase = state['phase']
+        scoreboard_state = (*score, phase)
+        if scoreboard_state != self.scoreboard_state:
+            status = {'goal': 'GOL', 'finished': 'FINAL', 'restart': 'REANUDACION'}.get(phase, 'PARTIDO EN JUEGO')
+            if phase == 'goal' and self.scoreboard_state is not None:
+                status = 'GOL ROJO' if score[0] > self.scoreboard_state[0] else 'GOL AZUL'
+            stadium.update_scoreboard(*score, status)
+            self.scoreboard_state = scoreboard_state
         hud.update_hud(telemetry, self.cam, state)
         return state
 
@@ -218,11 +212,11 @@ class Simulator:
 def initialize():
     global app, simulator
     random.seed(7)
+    configure_rendering()
     app = Ursina(title='Drone Football Simulator', borderless=False, fullscreen=False,
                  development_mode=False)
+    configure_antialiasing(app)
     window.color = rgb(135, 190, 235)
-    window.exit_button.visible = False
-    window.fps_counter.enabled = True
     simulator = Simulator()
 
 

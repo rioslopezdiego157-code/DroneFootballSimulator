@@ -1,13 +1,11 @@
 """Persona 3: simulación del partido, táctica y física del balón."""
 import math
 import random
-from pathlib import Path
 from typing import NamedTuple
 
-from PIL import Image
-from ursina import Entity, Texture, Vec3
+from ursina import Entity, Vec3
 
-from config import HL, HW, cl, rgb
+from config import HL, HW, cl, load_surface_texture, rgb
 from players import ACTION_DURATIONS, PlayerVisual
 
 
@@ -91,8 +89,7 @@ class Ball:
     R = 0.11
 
     def __init__(self):
-        with Image.open(Path(__file__).with_name('match_ball.png')) as image:
-            texture = Texture(image, filtering='bilinear')
+        texture = load_surface_texture('match_ball.png', anisotropy=4)
         self.e = Entity(model='sphere', texture=texture, scale=2 * self.R, color=rgb(250, 250, 250))
         self.sh = Entity(model='sphere', scale=(0.28, 0.01, 0.28), color=rgb(0, 0, 0, 120))
         self.reset()
