@@ -14,7 +14,7 @@ from ursina.shaders import unlit_shader
 import math
 import random
 
-from config import HL, HW, WHITE, rgb
+from config import HL, HW, WHITE, load_surface_texture, rgb
 
 # Admite ambos nombres usados en las ramas del equipo.
 try:
@@ -347,68 +347,86 @@ def _add_point_light(position):
 # -----------------------------------------------------------------------------
 
 
-def _build_pitch():
-    # Suelo exterior y césped del campo.
-    Entity(model='plane', scale=(320, 1, 220), position=(0, -0.08, 0), color=rgb(66, 88, 66))
+def build_pitch_markings():
+    vertices, triangles = [], []
+    # Keep the painted surface slightly above the grass to separate their depths.
+    height = 0.008
+    width = 0.14
 
-    stripe_count = 14
-    stripe_width = (2 * HL) / stripe_count
-    for index in range(stripe_count):
-        x = -HL + stripe_width * (index + 0.5)
-        tint = _GRASS_DARK if index % 2 == 0 else _GRASS_LIGHT
-        Entity(
-            model='plane',
-            scale=(stripe_width, 1, 2 * HW),
-            position=(x, -0.015, 0),
-            color=tint,
-        )
+    def quad(points):
+        start = len(vertices)
+        vertices.extend((x, height, z) for x, z in points)
+        triangles.extend(((start, start + 1, start + 2), (start, start + 2, start + 3)))
 
-    thickness = 0.14
-    # Perímetro y línea de medio campo.
-    line(0, HW, 2 * HL, thickness)
-    line(0, -HW, 2 * HL, thickness)
-    line(HL, 0, thickness, 2 * HW)
-    line(-HL, 0, thickness, 2 * HW)
-    line(0, 0, thickness, 2 * HW)
+    def line(x, z, w, d):
+        left, right = x - w / 2, x + w / 2
+        near, far = z - d / 2, z + d / 2
+        quad(((left, near), (left, far), (right, far), (right, near)))
 
-    # Círculo central y punto de saque.
-    _draw_arc(0, 0, 9.15, 0, 2 * math.pi, segments=64, thickness=thickness)
-    Entity(model='sphere', scale=(0.34, 0.025, 0.34), position=(0, 0.055, 0), color=WHITE)
+    def circle(x, radius, stroke, segments, z=0, start_angle=0.0, end_angle=math.tau):
+        start = len(vertices)
+        inner = max(0, radius - stroke / 2)
+        if inner == 0:
+            vertices.append((x, height, z))
+        for index in range(segments + 1):
+            angle = start_angle + (end_angle - start_angle) * index / segments
+            c, s = math.cos(angle), math.sin(angle)
+            if inner:
+                vertices.append((x + inner * c, height, z + inner * s))
+            outer = radius + stroke / 2
+            vertices.append((x + outer * c, height, z + outer * s))
+        for index in range(segments):
+            following = index + 1
+            if inner:
+                a, b = start + 2 * index, start + 2 * following
+                triangles.extend(((a, b, b + 1), (a, b + 1, a + 1)))
+            else:
+                triangles.append((start, start + 1 + following, start + 1 + index))
 
-    # Áreas grandes, áreas pequeñas y puntos de penal.
     for side in (-1, 1):
-        line(side * (HL - 16.5), 0, thickness, 40.32)
-        line(side * (HL - 8.25), 20.16, 16.5, thickness)
-        line(side * (HL - 8.25), -20.16, 16.5, thickness)
-
-        line(side * (HL - 5.5), 0, thickness, 18.32)
-        line(side * (HL - 2.75), 9.16, 5.5, thickness)
-        line(side * (HL - 2.75), -9.16, 5.5, thickness)
-
-        Entity(
-            model='sphere',
-            scale=(0.30, 0.025, 0.30),
-            position=(side * (HL - 11), 0.055, 0),
-            color=WHITE,
-        )
-
-        # Arco de penalti visible fuera del área grande.
-        # Se dibujan los dos tramos superiores/inferiores de forma simétrica.
+        line(0, side * HW, 2 * HL, width)
+        line(side * HL, 0, width, 2 * HW)
+        for depth, half_width in ((16.5, 20.16), (5.5, 9.16)):
+            line(side * (HL - depth), 0, width, 2 * half_width)
+            for edge in (-1, 1):
+                line(side * (HL - depth / 2), edge * half_width, depth, width)
         penalty_x = side * (HL - 11)
-        if side > 0:
-            _draw_arc(penalty_x, 0, 9.15, math.radians(127), math.radians(233), segments=24)
-        else:
-            _draw_arc(penalty_x, 0, 9.15, math.radians(-53), math.radians(53), segments=24)
+        circle(penalty_x, 0.075, 0.15, 24)
+        center = math.pi if side > 0 else 0
+        opening = math.acos(5.5 / 9.15)
+        circle(penalty_x, 9.15, width, 36, start_angle=center - opening, end_angle=center + opening)
+        for edge in (-1, 1):
+            # Paint only the quarter circle inside the field.
+            start = {(1, 1): math.pi, (1, -1): math.pi / 2,
+                     (-1, 1): 1.5 * math.pi, (-1, -1): 0}[(side, edge)]
+            circle(side * HL, 1, 0.10, 16, z=edge * HW, start_angle=start, end_angle=start + math.pi / 2)
+    line(0, 0, width, 2 * HW)
+    circle(0, 0.0875, 0.175, 24)
+    circle(0, 9.15, width, 128)
+    # Ursina's Y-up, left-handed coordinate system uses this winding above the field.
+    top_faces = [(a, c, b) for a, b, c in triangles]
+    markings = Entity(model=Mesh(vertices=vertices, triangles=top_faces,
+                                 normals=[(0, 1, 0)] * len(vertices), static=True), color=WHITE)
+    markings.setDepthOffset(1)
+    return markings
 
-    # Cuartos de círculo en las esquinas.
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            cx = sx * (HL - 1.0)
-            cz = sz * (HW - 1.0)
-            start = 0 if sx * sz > 0 else math.pi / 2
-            if sx < 0:
-                start += math.pi / 2
-            _draw_arc(cx, cz, 1.0, start, start + math.pi / 2, segments=8, thickness=0.10)
+def _build_pitch():
+    Entity(model='plane', scale=(320, 1, 220), y=-0.08, color=rgb(66, 88, 66))
+    grass = load_surface_texture('pitch_grass.png', anisotropy=8)
+    stripe_w = 2 * HL / 14
+    for i in range(14):
+        x = -HL + stripe_w * (i + 0.5)
+        col = _GRASS_DARK if i % 2 == 0 else _GRASS_LIGHT
+        stripe = Mesh(
+            vertices=[(-.5, 0, -.5), (.5, 0, -.5), (.5, 0, .5), (-.5, 0, .5)],
+            triangles=[(0, 1, 2), (0, 2, 3)],
+            uvs=[(0, 0), (1.5, 0), (1.5, 13.6), (0, 13.6)],
+            normals=[(0, 1, 0)] * 4,
+            static=True,
+        )
+        Entity(model=stripe, scale=(stripe_w, 1, 2 * HW), position=(x, -0.015, 0),
+               color=col, texture=grass)
+    build_pitch_markings()
 
 
 # -----------------------------------------------------------------------------
