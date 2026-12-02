@@ -11,6 +11,7 @@ STONE = rgb(188, 186, 173)
 PAVING = rgb(148, 158, 161)
 BORDER = rgb(220, 217, 200)
 LAWN = rgb(65, 109, 66)
+WALK_Y = .068
 
 
 def _box(name, center, size, tint, obstacles=None):
@@ -96,7 +97,8 @@ def _fountain(x, z, obstacles):
         Entity(name=name, model=_water_ring(inner, outer), position=(x, y, z),
                color=tint, shader=unlit_shader)
 
-    disk('Pavimento circular de pileta', 0, 10.0, .02, PAVING)
+    disk('Pavimento circular de pileta', 0, 11.0, .095, PAVING)
+    disk('Anillo claro del paseo de la pileta', 10.35, 10.58, .112, BORDER)
     disk('Borde exterior de la pileta', 7.2, 8.0, .52, BORDER)
     disk('Agua de la pileta', 0, 7.22, .44, rgb(52, 151, 173))
     disk('Banda cerámica de la pileta', 6.9, 7.2, .46, rgb(74, 188, 199))
@@ -126,14 +128,45 @@ def _tree(x, z, size, obstacles):
     obstacles.append(('Copa de árbol', (x, 3.85 * size, z), (4.6 * size, 3.6 * size, 4.4 * size)))
 
 
+def _bench(x, z, direction, obstacles):
+    wood = rgb(170, 128, 81)
+    steel = rgb(68, 80, 88)
+    _box('Asiento de banco', (x, .52, z), (2.85, .12, .65), wood)
+    _box('Respaldo de banco', (x, .79, z + direction * .29), (2.85, .42, .10), wood)
+    for offset in (-1.0, 1.0):
+        _box('Pata de banco', (x + offset, .27, z), (.13, .49, .56), steel)
+    obstacles.append(('Banco de plaza', (x, .51, z), (2.85, .98, .70)))
+
+
+def _banner(x, z, side, tint, obstacles):
+    _box('Mástil exterior', (x, 3.6, z), (.13, 7.2, .13), rgb(112, 127, 135), obstacles)
+    vertices = [(0, 0, 0), (0, -2.4, 0), (side * 1.35, -2.1, .16),
+                (side * 1.35, -.18, .16)]
+    Entity(name='Estandarte de la explanada', position=(x, 6.9, z),
+           model=Mesh(vertices=vertices, triangles=[(0, 1, 2), (0, 2, 3)], static=True),
+           color=tint, shader=unlit_shader, double_sided=True)
+
+
+def _flower_bed(x, z, obstacles):
+    _box('Jardinera con flores', (x, .20, z), (5.0, .36, 2.5), BORDER, obstacles)
+    _box('Tierra de la jardinera', (x, .385, z), (4.65, .035, 2.13), rgb(72, 84, 57))
+    for i, offset in enumerate((-1.8, -.9, 0, .9, 1.8)):
+        Entity(name='Macizo de flores', model='sphere', position=(x + offset, .48, z),
+               scale=(.83, .30, 1.55), shader=unlit_shader,
+               color=(rgb(148, 79, 117), rgb(216, 149, 75), rgb(165, 137, 184))[i % 3])
+
+
 def build_plaza(obstacles):
     # Forecourts at the ends and pedestrian paths around the covered bowl.
     for side in (-1, 1):
         _box('Explanada de acceso', (side * 107, -.015, 0), (38, .06, 48), STONE)
-        _box('Sendero lateral perimetral', (0, -.017, side * 82),
-             (176, .055, 4.0), PAVING)
-        _box('Sendero de fondo', (side * 99, -.017, 0), (4.0, .055, 158), PAVING)
+        _box('Sendero lateral perimetral', (0, WALK_Y - .04, side * 82),
+             (200, .08, 4.0), PAVING)
+        _box('Sendero de fondo', (side * 99, WALK_Y - .04, 0), (4.0, .08, 160), PAVING)
         _fountain(side * 110, 0, obstacles)
+        for offset in (-17.5, 17.5):
+            _box('Franja de piedra del acceso', (side * 101.9, .027, offset),
+                 (15, .038, .26), BORDER)
         for z_side in (-1, 1):
             z = z_side * 83
             _box('Jardín de esquina', (side * 55, .02, z + z_side * 7), (36, .10, 11), LAWN)
@@ -146,8 +179,9 @@ def build_plaza(obstacles):
                  (13, .10, 24), LAWN)
             for i, offset in enumerate((-8, 0, 8)):
                 _tree(side * 111, z_side * 42 + offset, (.82, .98, .88)[i], obstacles)
-            for row in (-1, 1):
-                x = side * 113
-                z0 = z_side * (14 + row * 3.6)
-                _box('Banco de plaza', (x, .32, z0), (2.9, .45, .70), rgb(177, 144, 102),
-                     obstacles)
+            _bench(side * 110, z_side * 13.4, z_side, obstacles)
+            _flower_bed(side * 115, z_side * 20, obstacles)
+            _flower_bed(side * 106, z_side * 20, obstacles)
+            for i, offset in enumerate((15, 22)):
+                _banner(side * 121, z_side * offset, side,
+                        (rgb(27, 116, 140), rgb(204, 96, 83))[i], obstacles)
