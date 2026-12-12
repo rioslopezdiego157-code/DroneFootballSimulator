@@ -17,7 +17,7 @@ Python 3.13 y Ursina 8.3.0 son la combinación instalada por P2. Ejecutar desde 
 | 2 | players.py | Modelado y animaciones implementados; validación visual y FPS pendientes. |
 | 3 | match.py, match_ball.png | IA táctica, física del balón, reglas básicas y estadísticas. |
 | 4 | drone.py, camera_controller.py | Vuelo y cámaras existentes, conservados byte por byte; ajustes futuros de su módulo. |
-| 5 | hud.py, audio.py, drone_futbol.py | Mejorar HUD, menú, minimapa y sonido; coordinar integración. AudioManager es un punto de extensión vacío. |
+| 5 | hud.py, audio.py, drone_futbol.py | Menús, carga, pausa, HUD, minimapa, marcador y audio sintetizado implementados; ver README_P5.md. Coordina la integración. |
 | Todos | config.py, requirements.txt | Acordar cambios antes de modificar. |
 
 ## Contratos de integración
@@ -48,7 +48,7 @@ Crear un repositorio común con esta base. Cada integrante crea su rama desde el
 3. Probar individualmente las acciones visuales de P2 y medir FPS en el equipo de presentación.
 4. Verificar que el reinicio del partido conserva la referencia del balón y que los nuevos obstáculos se registran antes de crear el dron.
 
-Quedan pendientes las mejoras de estadio e interfaz de P1 y P5.
+La interfaz y el audio de P5 están documentados en README_P5.md.
 
 ## Calidad visual
 
