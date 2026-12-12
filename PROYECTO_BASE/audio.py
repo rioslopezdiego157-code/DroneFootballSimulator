@@ -59,6 +59,8 @@ class AudioManager:
         self.rotor_running = False
         self.rotor_level = 0.0
         self.score = (0, 0)
+        self.period = 1
+        self.finished = False
         vfs = VirtualFileSystem.getGlobalPtr()
         folder = '/drone-football-audio'
         if not vfs.mount(VirtualFileMountRamdisk(), Filename(folder), 0):
@@ -107,6 +109,8 @@ class AudioManager:
 
     def start_match(self):
         self.score = (0, 0)
+        self.period = 1
+        self.finished = False
         self._play_once('whistle')
 
     def play_kick(self):
@@ -117,9 +121,15 @@ class AudioManager:
             return
 
         score = (match_state['score_red'], match_state['score_blue'])
-        if score[0] > self.score[0] or score[1] > self.score[1]:
+        # Silbato en gol, al pasar al segundo tiempo y al terminar el partido.
+        period = match_state.get('period', self.period)
+        finished = match_state.get('phase') == 'finished'
+        if (score[0] > self.score[0] or score[1] > self.score[1]
+                or period > self.period or (finished and not self.finished)):
             self._play_once('whistle')
         self.score = score
+        self.period = period
+        self.finished = finished
 
         rotor = self.sounds.get('rotor')
         if rotor is None:

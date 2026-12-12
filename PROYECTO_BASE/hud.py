@@ -79,6 +79,9 @@ class Interface:
         self.goal = Entity(parent=self.game, y=.165, enabled=False)
         _rect(self.goal, (.23, .074), PANEL)
         _text(self.goal, '¡GOL!', size=1.65, tint=MINT)
+        self.final = Entity(parent=self.game, y=.165, enabled=False)
+        _rect(self.final, (.42, .074), PANEL)
+        _text(self.final, 'FINAL DEL PARTIDO', size=1.3, tint=AMBER)
 
         self.controls = Entity(parent=self.game)
         _rect(self.controls, (.52, .085), PANEL, (.26, .0425))
@@ -225,8 +228,14 @@ class Interface:
         _set_text(self.score, f"{match_state['score_red']}  :  {match_state['score_blue']}")
         elapsed = match_state.get('clock_seconds', match_state.get('simulation_seconds', 0))
         minutes, seconds = divmod(int(elapsed), 60)
-        _set_text(self.clock, f'{minutes:02d}:{seconds:02d}')
+        finished = match_state.get('phase') == 'finished'
+        # period y phase vienen de match.get_state(); sin ellos se muestra solo el tiempo.
+        period = match_state.get('period')
+        stage = 'FINAL' if finished else (f'{period}T' if period else '')
+        _set_text(self.clock, f'{stage}  ·  {minutes:02d}:{seconds:02d}' if stage
+                  else f'{minutes:02d}:{seconds:02d}')
         self.goal.enabled = match_state['goal_active']
+        self.final.enabled = finished
 
         contact = telemetry['contact']
         self.alert.enabled = bool(low or contact)
